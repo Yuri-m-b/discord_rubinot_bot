@@ -1,6 +1,11 @@
 """Parser functions for Bono bot"""
 
+import json
+import jsonschema
 import re
+
+import pathlib
+from schema import hunting_session_json_schema
 
 HUNTING_SESSION_REGEX = r"""
 Session:\s*(?P<session>[\d:]+h)\s*
@@ -21,6 +26,18 @@ Looted\s*Items:\s*
 (?P<looted_items>(?:\s*\d+x\s+[^\n]+)*)"""
 
 
+def parse_hunting_session_json(clipboard_data: pathlib.Path) -> dict:
+    """Parse the clipboard data from a hunting session JSON file and return structured information."""
+
+    file = json.loads(clipboard_data.read_text(encoding="utf-8"))
+    try:
+        jsonschema.validate(instance=file, schema=hunting_session_json_schema)
+    except jsonschema.ValidationError as exception:
+        raise ValueError(f"Invalid JSON data: {exception}")
+
+    return file
+
+
 def parse_hunting_session(clipboard_data: str) -> dict:
     """Parse the clipboard data from a hunting session and return structured information."""
     parsed_data = {}
@@ -32,7 +49,6 @@ def parse_hunting_session(clipboard_data: str) -> dict:
     if matches:
         parsed_data = matches.groupdict()
 
-        # Parse killed monsters into a dictionary
         if parsed_data.get("killed_monsters"):
             killed_monsters = {}
             for line in parsed_data["killed_monsters"].strip().split("\n"):
@@ -45,7 +61,6 @@ def parse_hunting_session(clipboard_data: str) -> dict:
                         killed_monsters[name] = count
             parsed_data["killed_monsters"] = killed_monsters
 
-        # Parse looted items into a dictionary
         if parsed_data.get("looted_items"):
             looted_items = {}
             for line in parsed_data["looted_items"].strip().split("\n"):
