@@ -2,6 +2,14 @@
 
 import discord
 import parsers
+import logging
+import pathlib
+
+# Configure logging at startup, for debugging purposes.
+# logging.basicConfig(
+#     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+# )
+# logger = logging.getLogger(__name__)
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -44,8 +52,31 @@ async def on_message(message) -> None:
                     check=lambda user_message: user_message.author == message.author
                     and user_message.channel == message.channel,
                 )
-                parsed_data = parsers.parse_hunting_session(clipboard_data.content)
-                await message.channel.send(f"Analisando: {parsed_data}")
+
+                # Check if user sent a file or string
+                if clipboard_data.attachments:
+                    attachment = clipboard_data.attachments[0]
+                    await attachment.save(pathlib.Path(attachment.filename))
+
+                    try:
+                        parsed_data = parsers.parse_hunting_session_json(
+                            pathlib.Path(attachment.filename)
+                        )
+                        await message.channel.send(f"Analisando arquivo: {parsed_data}")
+                    except ValueError as error:
+                        await message.channel.send(
+                            f"Erro ao processar arquivo: {error}"
+                        )
+                    pathlib.Path(attachment.filename).unlink()
+                else:
+                    parsed_data = parsers.parse_hunting_session(clipboard_data.content)
+
+                    if parsed_data:
+                        await message.channel.send(f"Analisando: {parsed_data}")
+                    else:
+                        await message.channel.send(
+                            "Não consegui analisar os dados. Verifique o formato."
+                        )
         except Exception as exception:
             await message.channel.send(f"Tempo esgotado ou erro: {str(exception)}")
 
